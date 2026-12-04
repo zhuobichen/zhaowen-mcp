@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# 环境变量（只提交 .env.example）
+.env
+.env.dev
+.env.private
+
+# 知识库数据留在本地，不进仓库
+data/
+backend/data/
+
+# 运行产物
+project/
+*.log

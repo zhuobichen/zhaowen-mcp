@@ -535,6 +535,37 @@
         "contact.v3.user.batchGetId"
       ],
       "notes": "飞书/Lark 官方 OpenAPI MCP 直连（larksuite/lark-openapi-mcp，Beta），本目录为接入档案非自研代码。工具经 -t 预设选择（light/default/im/base/doc/task/calendar）。前置：开放平台自建应用 App ID/Secret + 权限域 + 发布版本；凭证仅存本地客户端配置不入仓库；用户身份访问需 login 子命令 OAuth + --token-mode user_access_token。已接入 Claude Code user scope（2026-10-25，preset.default）。"
+    },
+    {
+      "name": "mathmodeling-audit",
+      "path": "mathmodeling-audit/",
+      "package": null,
+      "version": null,
+      "entrypoint": "app/audit/server.py",
+      "status": "active",
+      "language": "python",
+      "tools": [
+        "audit_claims",
+        "scan_stale",
+        "scan_orphan_numbers",
+        "verify_tables",
+        "audit_paper_structure",
+        "validate_paper_format",
+        "audit_paper",
+        "normalize_paper",
+        "extract_pdf_text",
+        "export_paper",
+        "run_python",
+        "search_papers",
+        "web_search",
+        "search_knowledge",
+        "index_knowledge",
+        "wiki_search",
+        "wiki_read",
+        "wiki_index",
+        "wiki_lint",
+        "describe"
+      ]
     }
   ]
 }

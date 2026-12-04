@@ -1,0 +1,51 @@
+[project]
+name = "mathmodel-zhuochen"
+version = "0.1.0"
+description = "数学建模竞赛数据分析题全流程自动化系统"
+requires-python = ">=3.12"
+dependencies = [
+    "aioredis>=2.0.1",
+    "ansi2html>=1.9.2",
+    "icecream>=2.1.4",
+    "fastapi[standard]>=0.115.8",
+    "httpx>=0.28.1",
+    "ipykernel>=6.29.5",
+    "jupyter-client>=8.6.3",
+    "litellm>=1.69.0",
+    "loguru>=0.7.3",
+    "matplotlib>=3.10.1",
+    "nbformat>=5.10.4",
+    "numpy>=2.2.5",
+    "openai>=1.65.4",
+    "openpyxl>=3.1.5",
+    "pandas>=2.2.3",
+    "pydantic>=2.10.6",
+    "pydantic-settings>=2.8.0",
+    "pypandoc-binary>=1.15",
+    "redis>=5.2.1",
+    "scikit-learn>=1.6.1",
+    "scipy>=1.15.2",
+    "seaborn>=0.13.2",
+    "shap>=0.47.2",
+    "statsmodels>=0.14.4",
+    "uvicorn[standard]>=0.34.0",
+    "xgboost>=3.0.0",
+    "chromadb>=0.4.0",
+    "sentence-transformers>=2.7.0",
+    "pymupdf>=1.24.0",
+    "pdfplumber>=0.11.0",
+    "python-docx>=1.0.0",
+    "beautifulsoup4>=4.12.0",
+    "mcp>=2.0",
+]
+
+# 审计校验的 MCP server（stdio）不走 console script：
+# 本项目是"应用"不是"库"（uv pip list 里从来没有自己），所以和 main.py 一样，
+# 用 `uv run python -m app.audit.server` 启动，cwd 必须是 backend/。
+# 前端用的 FastAPI（main.py）与它并存，共用 app/ 下的同一批逻辑。
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9.10",
+    "pytest>=8.0",
+]
