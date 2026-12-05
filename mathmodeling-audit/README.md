@@ -22,6 +22,7 @@
 | `verify_tables` | 结果提交表反算。7 种规则：`coverage` / `unique` / `row_bound` / `cross_ref` / `count` / `enum` / `sum_bound` |
 | `audit_paper_structure` | 结构完整性：占位符残留、图注/表注与图号是否一致、编号重复、HTML 表格列数是否超出（计 `colspan`）；给 `docx_path` 时再比对 docx 里的表数量 |
 | `validate_paper_format` | 走 `PaperValidator` 的格式体检（缺章节、标题不合规、图表/公式、引用一致性） |
+| `paper_style_audit` | **成稿规范 28 项**：摘要字数/数字/关键词、数模骨架、图题在下表题在上、先引后图/表、图号表号连续、公式编号、符号表、拟合优度、模型对比、稳健性、分层结果、不确定度与条件覆盖、阈值来源与敏感性、防御性密度、AI 味特征（破折号/加粗/反转句） |
 | `audit_paper` | 一把梭：claims + pairs + 结构，任一 FAIL 或**合法 UNKNOWN** 都会把 overall 压成非 pass |
 
 > **`unknown` ≠ pass。** 没检查成（文件读不到、权威值缺、表名列名错）按不通过处理，fail-closed。

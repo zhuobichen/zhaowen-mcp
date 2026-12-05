@@ -31,6 +31,7 @@ from .search import search_knowledge as _search_knowledge
 from .search import search_papers as _search_papers
 from .search import web_search as _web_search
 from .stale import StalePair, scan_stale as _scan_stale
+from .paper_style import audit_paper_style as _audit_paper_style
 from .structure import audit_paper_structure as _audit_paper_structure
 from .tables import verify_tables as _verify_tables
 from .wiki import index as _wiki_index
@@ -235,6 +236,28 @@ def audit_paper_structure(
         docx_path=docx_path or None,
         max_table_cols=max_table_cols,
     )
+    report.subject = Path(md_path).name
+    return _payload(report)
+
+
+@server.tool(
+    description=(
+        "成稿规范审计（28 项）：摘要字数与数字、关键词数、数模骨架章节、图题在下/表题在上、"
+        "先引后图/表、图号表号连续且按顺序、公式编号、符号表、参考文献、拟合优度、模型对比、"
+        "稳健性证据、分层结果、不确定度与条件覆盖、阈值来源与敏感性、防御性密度、AI 味特征"
+        "（破折号/加粗/反转句）。判不了记 unknown，不放过。"
+    )
+)
+def paper_style_audit(md_path: str) -> dict:
+    md, err = _read_text(md_path)
+    if err:
+        return {
+            "overall": "unknown",
+            "counts": {"pass": 0, "fail": 0, "unknown": 1},
+            "blocked": ["（正文）"],
+            "report": f"=== paper_style_audit · {md_path} ===\n  [UNKNOWN] {err}",
+        }
+    report = _audit_paper_style(md)
     report.subject = Path(md_path).name
     return _payload(report)
 
@@ -458,6 +481,7 @@ def describe() -> dict:
             "wiki_index",
             "wiki_lint",
             "audit_paper",
+            "paper_style_audit",
             "describe",
         ],
         "verdicts": {
