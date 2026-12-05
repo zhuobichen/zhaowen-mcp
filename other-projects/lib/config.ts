@@ -11,8 +11,8 @@ export interface OtherProjectsConfig {
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): OtherProjectsConfig {
   return {
-    repoUrl: env.OTHER_REPO_URL || "git@github.com:zhuobichen/Other_Projects.git",
-    repoDir: env.OTHER_REPO_DIR || "E:\\CodeProject\\mcp-server\\Other_Projects",
+    repoUrl: env.OTHER_REPO_URL || "git@github.com:zhuobichen/Commissioned.git",
+    repoDir: env.OTHER_REPO_DIR || "E:\\CodeProject\\mcp-server\\Commissioned",
     gitBin: env.GIT_BIN || "git",
   };
 }

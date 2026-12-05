@@ -1,5 +1,5 @@
 /**
- * publish_project：把「帮别人做的任务」本地目录发布到 Other_Projects 仓库同名子目录并 push。
+ * publish_project：把「帮别人做的任务」本地目录发布到 Commissioned 仓库同名子目录并 push。
  * 流程：校验源 → 复制到仓库 <name>/ → 敏感检查 → git add/commit/push。
  * 只有显式调用本工具才会 push；dry_run 可只预览。
  */

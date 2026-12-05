@@ -1,6 +1,6 @@
 # other-projects — 把「帮别人做的任务」发布到 GitHub 的 MCP
 
-把本地为他人完成的任务目录,一键发布到 [`zhuobichen/Other_Projects`](https://github.com/zhuobichen/Other_Projects) 仓库的同名子目录。
+把本地为他人完成的任务目录,一键发布到 [`zhuobichen/Commissioned`](https://github.com/zhuobichen/Commissioned) 仓库的同名子目录。
 **只有你显式说"推送"时才会 push。**
 
 ## 工具
@@ -21,7 +21,7 @@ publish_project src_dir="..." dry_run=true          # 只预览，不推送
 ## 流程
 
 1. 校验源目录（存在、非空）
-2. 复制到仓库 `Other_Projects/<name>/`（排除 `node_modules`、`__pycache__`、`.git`、`.venv` 等）
+2. 复制到仓库 `Commissioned/<name>/`（排除 `node_modules`、`__pycache__`、`.git`、`.venv` 等）
 3. **敏感检查**（密码/API key/内网 IP/凭据文件名）—— 默认命中即中止，可 `sensitive_action="mask"` 仅提示
 4. `git add` + `commit` + `push`（分支自动识别）
 
@@ -29,8 +29,8 @@ publish_project src_dir="..." dry_run=true          # 只预览，不推送
 
 | 变量 | 默认 |
 |---|---|
-| `OTHER_REPO_URL` | `git@github.com:zhuobichen/Other_Projects.git` |
-| `OTHER_REPO_DIR` | `E:\CodeProject\mcp-server\Other_Projects`（工作副本，不存在会自动 clone） |
+| `OTHER_REPO_URL` | `git@github.com:zhuobichen/Commissioned.git` |
+| `OTHER_REPO_DIR` | `E:\CodeProject\mcp-server\Commissioned`（工作副本，不存在会自动 clone） |
 | `GIT_BIN` | `git` |
 
 ## 注册（~/.claude.json）

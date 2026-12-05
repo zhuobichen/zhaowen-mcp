@@ -2,7 +2,7 @@
 /**
  * Other Projects MCP Server
  *
- * 把「帮别人做的任务」目录发布到 GitHub Other_Projects 仓库（同级子目录）。
+ * 把「帮别人做的任务」目录发布到 GitHub Commissioned 仓库（同级子目录）。
  * - list_projects: 列出仓库现有项目目录
  * - publish_project: 显式调用时把本地任务目录推送到仓库（唯一 push 入口）
  *
@@ -30,13 +30,13 @@ async function main() {
       {
         name: "list_projects",
         description:
-          "列出 Other_Projects 仓库中现有的项目子目录（帮别人做的任务集合）。可先看有哪些，再决定发布目标名是否重名。",
+          "列出 Commissioned 仓库中现有的项目子目录（帮别人做的任务集合）。可先看有哪些，再决定发布目标名是否重名。",
         inputSchema: { type: "object", properties: {} },
       },
       {
         name: "publish_project",
         description:
-          "把本地「帮别人做的任务」目录发布到 Other_Projects 仓库的同名子目录并 push。流程：校验源 → 复制到仓库 <name>/（排除 node_modules/__pycache__/.git 等）→ 敏感检查（默认命中即中止，可 mask 仅提示）→ git add/commit/push。只有显式调用本工具才会 push；dry_run=true 可只预览。",
+          "把本地「帮别人做的任务」目录发布到 Commissioned 仓库的同名子目录并 push。流程：校验源 → 复制到仓库 <name>/（排除 node_modules/__pycache__/.git 等）→ 敏感检查（默认命中即中止，可 mask 仅提示）→ git add/commit/push。只有显式调用本工具才会 push；dry_run=true 可只预览。",
         inputSchema: {
           type: "object",
           properties: {
@@ -76,7 +76,7 @@ async function main() {
             };
           }
           const lines = dirs.length
-            ? [`Other_Projects 现有项目子目录（${dirs.length} 个）:`, ...dirs.map((d) => `  - ${d}`)]
+            ? [`Commissioned 现有项目子目录（${dirs.length} 个）:`, ...dirs.map((d) => `  - ${d}`)]
             : ["仓库根目录下暂无子目录（现有文件为仓库原有内容，非子目录项目）"];
           return { content: [{ type: "text", text: lines.join("\n") }] };
         }
