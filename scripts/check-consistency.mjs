@@ -9,7 +9,7 @@
  * 用法: node scripts/check-consistency.mjs   （退出码非 0 表示不一致）
  */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, basename, relative, resolve, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,6 +44,11 @@ function fromCatalog() {
     seenNames.add(row.name);
     if (row.external && !row.path) continue;
     const key = (row.path || row.name).replace(/\/+$/, "");
+    // 目录就是这条服务的身份：name 必须等于目录基名，否则 {name:"foo",path:"bar/"}
+    // 这种脱钩（含两者互换）也能过——三处各说各的，正是这个脚本要抓的东西。
+    if (row.path && basename(key) !== row.name) {
+      faults.push(`catalog 条目的 name 与 path 基名不一致：${row.name} → ${row.path}`);
+    }
     if (seenPaths.has(key)) faults.push("catalog 重复目录 " + key);
     seenPaths.add(key);
   }
@@ -105,7 +110,22 @@ if (cat) {
     // External providers use a launch command, not a file in the local directory.
     if (!byDir[d] || byDir[d].external || byDir[d].status === "documentation-only") continue;
     const ep = byDir[d]?.entrypoint;
-    if (typeof ep !== "string" || !ep.trim() || !statSync(join(ROOT, d, ep), { throwIfNoEntry: false })?.isFile()) {
+    if (typeof ep !== "string" || !ep.trim()) {
+      console.error("✗ 本地服务缺少有效入口文件 " + d);
+      bad++;
+      continue;
+    }
+    // 入口必须落在服务目录内：`../README.md` 确实是个文件，但它是仓库的根文档，
+    // 不是这个服务的入口。先判包含关系，再判存在性，两条错因分开报。
+    const base = resolve(ROOT, d);
+    const target = resolve(base, ep);
+    const inside = relative(base, target);
+    if (inside.startsWith("..") || isAbsolute(inside)) {
+      console.error(`✗ 服务 ${d} 的入口文件超出服务目录：${ep}`);
+      bad++;
+      continue;
+    }
+    if (!statSync(target, { throwIfNoEntry: false })?.isFile()) {
       console.error("✗ 本地服务缺少有效入口文件 " + d);
       bad++;
     }
