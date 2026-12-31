@@ -28,17 +28,28 @@ function actualDirs() {
   });
 }
 
-// 外部服务（如高德官方 MCP）不是本仓库的代码，没有本地目录，
-// 用 `external: true` 标记。它们要出现在 catalog 和 README 里，
-// 但不能参与「实际目录」那一侧的比对 —— 否则永远报不一致。
+// 外部服务可以有本地接入说明。声明了 path 的服务都需要纳入目录校验。
+const faults = [];
 function fromCatalog() {
   const p = join(ROOT, "mcp-catalog.json");
   if (!existsSync(p)) return null;
   const d = JSON.parse(readFileSync(p, "utf8"));
-  const svc = d.services ?? [];
+  if (!Array.isArray(d?.services)) throw new Error("catalog 缺少服务列表");
+  const svc = d.services;
+  const seenNames = new Set();
+  const seenPaths = new Set();
+  for (const row of svc) {
+    if (typeof row?.name !== "string" || !row.name.trim()) throw new Error("服务名称为空");
+    if (seenNames.has(row.name)) faults.push("catalog 重复名称 " + row.name);
+    seenNames.add(row.name);
+    if (row.external && !row.path) continue;
+    const key = (row.path || row.name).replace(/\/+$/, "");
+    if (seenPaths.has(key)) faults.push("catalog 重复目录 " + key);
+    seenPaths.add(key);
+  }
   return {
     all: new Set(svc.map((s) => s.name)),
-    local: new Set(svc.filter((s) => !s.external).map((s) => s.name)),
+    local: new Set(svc.filter((s) => !s.external || s.path).map((s) => (s.path || s.name).replace(/\/+$/, ""))),
     external: new Set(svc.filter((s) => s.external).map((s) => s.name)),
   };
 }
@@ -52,7 +63,9 @@ function fromReadme() {
   //   | `xxx` | ...             外部服务，没有本地目录可链
   const names = new Set();
   for (const m of text.matchAll(/^\|\s*(?:\[`([a-z0-9-]+)\/`\]\(\.\/\1\)|`([a-z0-9-]+)`)/gim)) {
-    names.add(m[1] ?? m[2]);
+    const name = m[1] ?? m[2];
+    if (names.has(name)) faults.push("README 重复条目 " + name);
+    names.add(name);
   }
   return names;
 }
@@ -66,7 +79,10 @@ console.log("  实际目录 : %d 个", dirs.size);
 console.log("  catalog  : %s", cat ? `${cat.all.size} 个（其中外部 ${cat.external.size}）` : "(缺失)");
 console.log("  README   : %s", readme ? readme.size + " 个" : "(缺失)");
 
-let bad = 0;
+if (!cat) faults.push("缺少 mcp-catalog.json");
+if (!readme) faults.push("缺少 README.md");
+for (const message of faults) console.error("✗ " + message);
+let bad = faults.length;
 const diff = (label, a, b, an, bn) => {
   const onlyA = [...a].filter((x) => !b.has(x));
   const onlyB = [...b].filter((x) => !a.has(x));
@@ -74,26 +90,24 @@ const diff = (label, a, b, an, bn) => {
   if (onlyB.length) { console.log(`\n  ✗ ${label}: 只在${bn}里有 → ${onlyB.join(", ")}`); bad++; }
 };
 
-if (cat) diff("目录 vs catalog(本地服务)", dirs, cat.local, "目录", "catalog");
+if (cat) diff("目录 vs catalog(含本地说明)", dirs, cat.local, "目录", "catalog");
 if (readme) diff("catalog vs README", cat ? cat.all : dirs, readme, "catalog", "README");
 
 // 入口文件是否存在。用 catalog 里的 entrypoint 字段判断，别硬编码 index.ts ——
-// 本仓库的入口并不统一：index.ts（多数）、dist/index.js（minimax-video-mcp，
-// TS 编译产物）、scripts/ssh-ops.js（file-manager）、easy-log 则根本没有
+// 本仓库的入口并不统一：index.ts（多数）、src/index.ts（minimax-video-mcp）、scripts/ssh-ops.js（file-manager）、easy-log 则根本没有
 // package.json（它是 SKILL + 脚本，不算标准 MCP 服务）。
 if (cat) {
-  const byName = Object.fromEntries(
+  const byDir = Object.fromEntries(
     (JSON.parse(readFileSync(join(ROOT, "mcp-catalog.json"), "utf8")).services ?? [])
-      .map((s) => [s.name, s])
+      .map((s) => [(s.path || s.name).replace(/\/+$/, ""), s])
   );
   for (const d of dirs) {
-    const ep = byName[d]?.entrypoint;
-    if (!ep) {
-      console.log(`\n  ⚠️ ${d}/ 在 catalog 里没有 entrypoint 字段`);
-      continue;
-    }
-    if (!existsSync(join(ROOT, d, ep))) {
-      console.log(`\n  ⚠️ ${d}/ 的 entrypoint「${ep}」不存在`);
+    // External providers use a launch command, not a file in the local directory.
+    if (!byDir[d] || byDir[d].external || byDir[d].status === "documentation-only") continue;
+    const ep = byDir[d]?.entrypoint;
+    if (typeof ep !== "string" || !ep.trim() || !statSync(join(ROOT, d, ep), { throwIfNoEntry: false })?.isFile()) {
+      console.error("✗ 本地服务缺少有效入口文件 " + d);
+      bad++;
     }
   }
 }

@@ -15,6 +15,8 @@
 | [`codex-models/`](./codex-models) | Codex 模型配置管理 | `list_models` 列出 · `list_available` 查未配置 · `add_model` 新增(自动模板+备份) · `set_model` 切换 · `remove_model` 删除 |
 | [`memory-push/`](./memory-push) | memory-kb | `list_docs` 列结构 · `search_docs` 判重检索 · `read_doc` 读卡片 · `write_docs` 批量原子写+单次 push · `publish_doc` 推文档；另含 `kb-cli.ts` 命令行通道（供 Codex 等 MCP 工具不可用的环境） |
 | [`image-vision/`](./image-vision) | 识图 + 生图 + **改图** | `describe_image` 识图（**默认不注册**，`VISION_DESCRIBE_ENABLED=true` 打开） · `generate_image` 从零生图 · `edit_image` **图生图 / 多图编辑**（自动兼容 `image[]` 与 `image` 字段名；中转按 UA 拦，代码显式带 UA） · `check_vision_status` |
+| [`minimax-image-mcp/`](./minimax-image-mcp) | MiniMax 生图 | `generate_image` · `generate_image_url` · `image_config` |
+| [`feishu-mcp/`](./feishu-mcp) | 飞书官方 MCP | 外部服务，本地目录提供接入说明，涵盖消息、会话和文档 |
 | [`minimax-video-mcp/`](./minimax-video-mcp) | 生视频 | `submit_video` 提交 · `query_video` 查询 · `download_video` 下载 |
 | [`skill-manager/`](./skill-manager) | skill/MCP 盘点 + 校验 + 一键发布 GitHub | `list_skills` 盘点 · `validate_skill` Skill 校验 · `validate_mcp` MCP 校验 · `check_sensitive` 敏感检测 · `publish_skill` 发布 Skill · `publish_mcp` 发布 MCP · `sync_self` 同步自身 · `get_config` |
 | [`code-review/`](./code-review) | 代码审阅 | `review_file` 审阅文件 · `review_diff` 审阅 diff · `check_review_status` |
@@ -129,8 +131,7 @@ node scripts/check-consistency.mjs
 > 但 README 服务表忘了改，两边差了 2 个，过了一天才发现。漏更新不是能力问题，
 > 是没有检查 —— 这个脚本就是那个检查。
 
-已知的非标准项：`easy-log` 没有 `entrypoint`（它是 SKILL + 脚本，不是标准 MCP 服务），
-脚本会提示但不算失败。
+必需的清单或 README 缺失、条目重复、本地服务入口文件缺失时，校验返回非零。`easy-log` 声明为 `documentation-only`，外部服务由各自的运行环境启动，两者免查本地入口。通过 `node --test scripts/check-consistency.test.mjs` 可离线复测。
 
 ### 结构校验与发布前检查
 

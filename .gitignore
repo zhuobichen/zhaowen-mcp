@@ -4,3 +4,5 @@ generated_images/
 .env
 *.log
 .DS_Store
+__pycache__/
+*.py[cod]
