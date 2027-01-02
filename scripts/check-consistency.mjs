@@ -6,6 +6,12 @@
  * 但 README 忘了改，两边差了 2 个。**漏更新不是能力问题，是没有检查** —— 这个脚本
  * 就是那个检查。加完服务跑一下，不一致会直接报出来。
  *
+ * 它查两件事：
+ *   1) 三处清单是否一致（下面那套 diff）；
+ *   2) README 的服务表在**渲染后**是否完整 —— 表体空行会终止 GFM 表格，被空行割断的
+ *      后半段在 GitHub 上根本不是表格行。旧检查只按行首正则数名字，断表照样数得到，
+ *      所以漏了 2026 年这次「主表被 2 个空行 + 1 个跨行单元格切成 4 段」的缺陷。
+ *
  * 用法: node scripts/check-consistency.mjs   （退出码非 0 表示不一致）
  */
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
@@ -59,30 +65,131 @@ function fromCatalog() {
   };
 }
 
-function fromReadme() {
+// ---------- GFM 表格解析（只为「数表体里的条目」，不追求完整 GFM 实现） ----------
+//
+// 口径（改这个检查前先看这里）：
+//   a) 只有「表头行 + 分隔行（|---|）」开头才算一张表。GFM 里空行会终止表格，
+//      所以表格被空行切开后，后面那些不带表头的行在 GitHub 上渲染成段落，不是表格行。
+//   b) 表体 = 表头/分隔行之后、到空行或下一个块级结构之前，**带首竖线**的那些行。
+//      本仓库的表格行一律带首尾竖线，用首竖线当判据，正文里的零散竖线不算表格。
+//   c) 夹在表体里、不带竖线的行也会报错：GFM 会把它当成表体的新一行，把上一行截断
+//      （README 里那句 `**unknown 不等于 pass**…` 原来就跨了两行，正是这种）。
+//   d) 条目名只从**表体行的首格**（条目列）取。正文、标题、代码块、以及描述格里
+//      顺带提到的服务名都不计入 —— 否则 `hot-trending/README.md`、`54yyyu/zotero-mcp`
+//      这类引用会被当成第二次出现。
+//   e) 每个条目名在表体里必须**恰好出现 1 次**：0 次（被断表吞掉/漏写）和 ≥2 次（重复行）
+//      都报错。
+const DELIMITER_CELL = /^:?-+:?$/;
+
+const isBlankLine = (line) => line.trim() === "";
+const isRowLine = (line) => /^\s*\|/.test(line);
+
+// 按未转义的竖线切单元格，去掉首尾竖线。
+function splitCells(line) {
+  let s = line.trim();
+  if (s.startsWith("|")) s = s.slice(1);
+  if (s.endsWith("|") && !s.endsWith("\\|")) s = s.slice(0, -1);
+  const cells = [];
+  let cur = "";
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "\\" && s[i + 1] === "|") { cur += "|"; i++; continue; }
+    if (s[i] === "|") { cells.push(cur.trim()); cur = ""; continue; }
+    cur += s[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function isDelimiterRow(line) {
+  if (!line.includes("-")) return false;
+  const cells = splitCells(line);
+  return cells.length > 0 && cells.every((c) => DELIMITER_CELL.test(c));
+}
+
+function parseGfmTables(text) {
+  const lines = text.split(/\r?\n/);
+  const tables = [];   // { startLine, rows: [{ cells, line }] }
+  const broken = [];   // 被空行割断的残段：行状行，但没有表头
+  const stray = [];    // 夹在表体里、不带竖线的行
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(```|~~~)/.test(line)) { inFence = !inFence; continue; }
+    if (inFence || !isRowLine(line)) continue;
+    if (i + 1 < lines.length && isDelimiterRow(lines[i + 1])) {
+      const table = { startLine: i + 1, rows: [] };
+      let j = i + 2;
+      for (; j < lines.length; j++) {
+        const body = lines[j];
+        if (isBlankLine(body)) break;
+        if (isRowLine(body)) {
+          table.rows.push({ cells: splitCells(body), line: j + 1 });
+          continue;
+        }
+        stray.push({ line: j + 1, text: body });
+      }
+      tables.push(table);
+      i = j - 1;
+      continue;
+    }
+    broken.push({ line: i + 1, text: line });
+  }
+  return { tables, broken, stray };
+}
+
+// 表体首格 → 条目名。两种写法都收：
+//   | [`xxx/`](./xxx) | ...   本仓库服务，带目录链接
+//   | `xxx` | ...             外部服务，没有本地目录可链
+function nameFromCell(cell) {
+  const local = /^\[`([a-z0-9-]+)\/`\]\(\.\/\1\)$/.exec(cell);
+  if (local) return local[1];
+  const bare = /^`([a-z0-9-]+)`$/.exec(cell);
+  return bare ? bare[1] : null;
+}
+
+function fromReadme(expected) {
   const p = join(ROOT, "README.md");
   if (!existsSync(p)) return null;
   const text = readFileSync(p, "utf8");
-  // 只认服务表里的行，避免匹配到正文里别处的链接。两种写法都收：
-  //   | [`xxx/`](./xxx) | ...   本仓库服务，带目录链接
-  //   | `xxx` | ...             外部服务，没有本地目录可链
-  const names = new Set();
-  for (const m of text.matchAll(/^\|\s*(?:\[`([a-z0-9-]+)\/`\]\(\.\/\1\)|`([a-z0-9-]+)`)/gim)) {
-    const name = m[1] ?? m[2];
-    if (names.has(name)) faults.push("README 重复条目 " + name);
-    names.add(name);
+  const { tables, broken, stray } = parseGfmTables(text);
+
+  const counts = new Map();
+  let bodyRows = 0;
+  for (const table of tables) {
+    for (const row of table.rows) {
+      bodyRows++;
+      const name = nameFromCell(row.cells[0] ?? "");
+      if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
   }
-  return names;
+
+  for (const b of broken) {
+    const cell = splitCells(b.text)[0] ?? "";
+    faults.push(`README 第 ${b.line} 行是断开的表体（"${cell.slice(0, 40)}" 前没有表头，空行会终止 GFM 表格，这行在 GitHub 上不是表格行）`);
+  }
+  for (const s of stray) {
+    faults.push(`README 第 ${s.line} 行夹在表体中却不带竖线（GFM 会把它并成新的一行，把上一行截断）`);
+  }
+  for (const [name, n] of counts) {
+    if (n >= 2) faults.push(`README 表体里条目重复：${name} 出现 ${n} 次`);
+  }
+  if (expected) {
+    for (const name of expected) {
+      if (!counts.has(name)) faults.push(`README 表体里缺条目 ${name}（表体里 0 次）`);
+    }
+  }
+
+  return { names: new Set(counts.keys()), tables: tables.length, bodyRows };
 }
 
 const dirs = new Set(actualDirs());
 const cat = fromCatalog();
-const readme = fromReadme();
+const readme = fromReadme(cat ? cat.all : null);
 
 console.log("服务清单一致性检查");
 console.log("  实际目录 : %d 个", dirs.size);
 console.log("  catalog  : %s", cat ? `${cat.all.size} 个（其中外部 ${cat.external.size}）` : "(缺失)");
-console.log("  README   : %s", readme ? readme.size + " 个" : "(缺失)");
+console.log("  README   : %s", readme ? `${readme.names.size} 个（${readme.tables} 张表 / 表体 ${readme.bodyRows} 行）` : "(缺失)");
 
 if (!cat) faults.push("缺少 mcp-catalog.json");
 if (!readme) faults.push("缺少 README.md");
@@ -96,7 +203,7 @@ const diff = (label, a, b, an, bn) => {
 };
 
 if (cat) diff("目录 vs catalog(含本地说明)", dirs, cat.local, "目录", "catalog");
-if (readme) diff("catalog vs README", cat ? cat.all : dirs, readme, "catalog", "README");
+if (readme) diff("catalog vs README", cat ? cat.all : dirs, readme.names, "catalog", "README");
 
 // 入口文件是否存在。用 catalog 里的 entrypoint 字段判断，别硬编码 index.ts ——
 // 本仓库的入口并不统一：index.ts（多数）、src/index.ts（minimax-video-mcp）、scripts/ssh-ops.js（file-manager）、easy-log 则根本没有

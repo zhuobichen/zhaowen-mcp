@@ -4,6 +4,12 @@
 
 ## 包含的服务
 
+数量不手写，按目录清单统计（口径见 [`mcp-catalog.json`](./mcp-catalog.json) 与下面的表）：
+
+> **29 条** = 25 个本地服务 + 1 个仅文档（`easy-log`）+ 3 个外部（`amap-maps` / `zotero-mcp` / `feishu-mcp`）；
+> 本地目录 **27 个** = 25 个本地服务 + `easy-log`（只有场景手册与脚本）+ `feishu-mcp`（外部服务，本地目录只放接入说明）。
+> 加/删服务后这张表、catalog、目录三处要一起改，见下文「一致性检查」。
+
 | 目录 | 服务 | 功能 |
 |------|------|------|
 | [`deepseek-search/`](./deepseek-search) | DeepSeek 网页搜索与抓取 | `deepseek_search` 按 query 搜索（rerank_score/authority/date，支持 site:/lang:/after: 语法，低分结果会告警，可 min_score 过滤）· `deepseek_fetch` 抓网页返 Markdown · `check_status` 查配置与版本 |
@@ -30,12 +36,9 @@
 | [`bilibili/`](./bilibili) | B站 数据（只读为主 + 写操作） | **读**：`get_video` 详情 · `get_subtitles` **字幕全文**（知识区视频可抽全文喂模型） · `get_parts` 分P · `get_related` 相关推荐 · `search_videos`/`list_popular`/`get_ranking`/`list_weekly`/`get_user_stat` 搜索与榜单 · `get_comments` 评论 · `check_login` 登录态 · `list_fav_folders`/`list_favorites` 收藏夹 · `list_followings`/`list_fans` 关注与粉丝 · `get_history`/`list_toview`/`get_watch_time` 观看记录与时长 · `list_msg_replies`/`get_my_top_content` 消息与被赞排行 · `get_user_videos` UP主投稿　**写**（需 cookie 含 `bili_jct`）：`like_video`/`follow_user`/`favorite_video`/`coin_video`/`post_comment` |
 | [`jd-price/`](./jd-price) | 京东商品价格读取 | `get_item` 单个商品的名称/店铺/品牌/当前价 · `compare_items` 多件比价。**价格需 `JD_COOKIE`，且实测只需其中 `flash` 一个 cookie**（京东对未登录用户把价格打码成 `1??9`；社区文档里的 `pt_key`/`pt_pin` 在本机登录态里不存在，别照抄）。输入是 SKU 或商品链接 —— 京东搜索全线不通（403 / app 签名），纯 HTTP 拿不到。**没有历史价格** |
 | [`android-mcp/`](./android-mcp) | 在本机测试安卓 App（ADB + 模拟器），工具面 28 个 | `android_status` 环境自检 + **当前禁区规则** · `android_foreground` 当前前台 · `android_prepare` 关动效亮屏解锁 · `android_start_emulator`/`android_stop_emulator` 开关模拟器 · `android_build`/`android_install`/`android_launch_app` 构建装启 · `android_screenshot`(可 inline) 截图 · `android_dump_ui`(可 json) 读界面层级 · `android_wait_idle` 等界面稳定（替掉 sleep） · `android_tap`(可按文字)/`android_long_press`/`android_double_tap`/`android_swipe`/`android_drag`/`android_input_text`(**中文可用**)/`android_press_key` 操作 · `android_wait_for_text` 等异步跳转（可 `gone=true` 等消失） · `android_logcat`/`android_clear_logcat` 调试 · `android_shell` 逃生舱。**不自带 SDK**，需装 platform-tools；**禁区**（`guardrails.json`，如 QQ/微信的「空间」入口）在工具层强制拦截，不靠模型记性；中文输入要装设备侧输入法（`scripts/setup-input-ime.mjs`，见 README） |
-
 | [`cloudmusic-desktop-mcp/`](./cloudmusic-desktop-mcp) | 网易云音乐桌面控制（**vendored 第三方，Python**） | `get_netease_status` 通道自检 · `get_netease_queue` 读当前曲/队列/模式/音量 · `set_netease_queue`/`add_to_netease_queue`/`search_and_set_netease_queue` 建队列 · `set_netease_play_mode` 顺序/列表循环/单曲循环/随机 · `set_netease_volume` 调音量 · `control_netease` 播放暂停/上下首/静音 · `search_music`/`search_and_play`/`play_netease_item` 搜索与点播 · `set_desktop_lyrics`/`set_desktop_lyrics_theme` 桌面歌词 · `send_netease_shortcut` 白名单快捷键 · `launch_netease_music` 带调试端口启动客户端。**上游 `Seraph310/cloudmusic-desktop-mcp`（MIT）**；本地改动与坑见该目录 `VENDOR-NOTES.md` —— 原版把 webpack 模块号写死（store=12），本机 3.1.41 上是 8，已改成运行时自解析；**必须用带调试端口的方式启动客户端**，否则 CDP 那半边全废。这是本仓库唯一一个 **Python** 服务，`publish_mcp` 的校验只认 JS/TS，所以它是手动发上来的 |
-
 | [`photo-scan/`](./photo-scan) | 手机拍纸页 → 扫描件（**vendored Python 引擎，本层只做协议**） | `photo_to_scan` 单页或整目录转平直扫描件（自动判 0/90/180/270、纠偏、去阴影黑边、裁 A4 比例，出 JPG/PNG/多页 PDF，红章与手写保留） · `photo_to_scan_preview` 只出 2×2 四向对照图，先看方向再动手 · `photo_to_scan_doctor` 自检 Python/依赖/加速件，并比对 vendor 与 skill 版引擎是否同源。**算法一行都不在这层**：全部在 `vendor/photo_to_scan.py`（与 [zhaowen-skill/photo-to-scan](https://github.com/zhuobichen/zhaowen-skill/tree/main/photo-to-scan) 是同一个文件，改算法只改 skill 那份再 `cp` 过来）；Python 侧需 numpy/scipy/pillow，可选 opencv/rapidocr/pymupdf，解释器可用 `PHOTO_SCAN_PYTHON` 指定 |
-| [`mathmodeling-audit/`](./mathmodeling-audit) | 数学建模交付审计（**Python**，从 MathModeling-Agent 重构） | 审计类（三态 pass/fail/**unknown**）：`audit_claims` 论文数值 vs 权威值（按值比、带容差） · `scan_stale` 陈旧数值残留（订正叙述用 `allowed_patterns` 放行） · `scan_orphan_numbers` 孤立数值 · `verify_tables` 结果提交表反算（7 种规则） · `audit_paper_structure` 结构完整性（占位符/图注/表注/编号/列数，计 `colspan`） · `validate_paper_format` 格式体检 · `audit_paper` 一把梭。能力类：`normalize_paper` 规范化但不写文件 · `extract_pdf_text` 只抽文本层 · `export_paper` res.md→docx/pdf（**被改写会还原**） · `run_python` 本地 jupyter（需 `MODELING_ALLOW_LOCAL_EXEC=1`） · `search_papers` OpenAlex · `web_search` Tavily · `search_knowledge`/`index_knowledge` 双链路知识库。Wiki：`wiki_search`/`wiki_read`/`wiki_index`/`wiki_lint`。
-**unknown 不等于 pass**（fail-closed）；知识库数据（wiki / kb.json）不在仓库里，留在本地 |
+| [`mathmodeling-audit/`](./mathmodeling-audit) | 数学建模交付审计（**Python**，从 MathModeling-Agent 重构） | 审计类（三态 pass/fail/**unknown**）：`audit_claims` 论文数值 vs 权威值（按值比、带容差） · `scan_stale` 陈旧数值残留（订正叙述用 `allowed_patterns` 放行） · `scan_orphan_numbers` 孤立数值 · `verify_tables` 结果提交表反算（7 种规则） · `audit_paper_structure` 结构完整性（占位符/图注/表注/编号/列数，计 `colspan`） · `validate_paper_format` 格式体检 · `audit_paper` 一把梭。能力类：`normalize_paper` 规范化但不写文件 · `extract_pdf_text` 只抽文本层 · `export_paper` res.md→docx/pdf（**被改写会还原**） · `run_python` 本地 jupyter（需 `MODELING_ALLOW_LOCAL_EXEC=1`） · `search_papers` OpenAlex · `web_search` Tavily · `search_knowledge`/`index_knowledge` 双链路知识库。Wiki：`wiki_search`/`wiki_read`/`wiki_index`/`wiki_lint`。 **unknown 不等于 pass**（fail-closed）；知识库数据（wiki / kb.json）不在仓库里，留在本地 |
 
 ### 外部服务（非本仓库代码）
 
@@ -112,10 +115,6 @@ cd hot-trending && npm install
 cd bilibili && npm install
 ```
 
-## License
-
-MIT
-
 ## 维护与校验
 
 ### 加/删服务后必跑：一致性检查
@@ -126,6 +125,10 @@ node scripts/check-consistency.mjs
 
 它比对**三处**清单：`README.md` 服务表 ↔ `mcp-catalog.json` ↔ 实际目录。
 不一致时退出码非 0。
+
+它同时按 **GFM 表格规则**解析上面那张服务表：空行会终止表格，被空行割断的后半段在
+GitHub 上不是表格行；所以每个服务名必须在**表体首格**里恰好出现一次（0 次或 ≥2 次都报错）。
+只按行首正则数名字的旧做法漏过一次「主表被空行切成碎片」的缺陷（2027-01 修）。
 
 > **为什么需要它**：2026-09-26 加 `hot-trending` 和 `bilibili` 时，catalog 更新了
 > 但 README 服务表忘了改，两边差了 2 个，过了一天才发现。漏更新不是能力问题，
@@ -145,7 +148,7 @@ npm test
 npm audit
 ```
 
-## 许可证
+## 许可证（License）
 
 **MIT**，见 [`LICENSE`](LICENSE)（Copyright (c) 2026 zhuobichen）。可以自由使用、修改、再分发，保留版权声明与许可文本即可。
 
